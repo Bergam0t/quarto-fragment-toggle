@@ -1,0 +1,940 @@
+---
+title: "A switch to show all steps in revealjs slides"
+date: 2026-12-09
+format:
+  html:
+    embed-resources: true
+    toc: true
+    grid:
+      sidebar-width: 0px
+      body-width: 1050px
+    code-annotations: below
+    theme:
+      light: flatly
+      dark: darkly
+    respect-user-color-scheme: true
+    include-in-header:
+      text: |
+        <style>
+        body { --mermaid-fg-color--lightest: rgba(128,128,128,.08); --mermaid-fg-color--lighter: #adb5bd; }
+        body.quarto-dark { --mermaid-label-fg-color: #fff; --mermaid-edge-color: #adb5bd; }
+        body.quarto-dark :is(.edgeLabel, .edgeLabel p, .labelBkg) { background-color: var(--mermaid-label-bg-color) !important; }
+        .code-annotation-container-grid dd code:not(.sourceCode) { background-color: rgba(236,240,241,.65); }
+        body.quarto-dark .code-annotation-container-grid dd code:not(.sourceCode) { background-color: rgba(67,67,67,.65); }
+        </style>
+        <style>
+        div.sourceCode code > span:is(.kompreni-added, .kompreni-removed, .kompreni-changed) { display: inline-block; min-width: 100%; }
+        div.sourceCode code > span.kompreni-added { background: rgba(46,160,67,.18); }
+        div.sourceCode code > span.kompreni-removed { background: rgba(248,81,73,.18); }
+        div.sourceCode code > span.kompreni-changed { background: rgba(214,162,28,.24); }
+        div.sourceCode code > span:is(.kompreni-added, .kompreni-removed, .kompreni-changed)::after { position: absolute; left: 3em; top: 0; width: 1em; text-align: center; font-weight: bold; }
+        div.sourceCode code > span.kompreni-added::after { content: "+"; color: #2ea043; }
+        div.sourceCode code > span.kompreni-removed::after { content: "−"; color: #e5534b; }
+        div.sourceCode code > span.kompreni-changed::after { content: "~"; color: #c69026; }
+        </style>
+        <script>
+        document.addEventListener("DOMContentLoaded", () => {
+          for (const div of document.querySelectorAll("div.sourceCode:is([data-added], [data-removed], [data-changed])")) {
+            const kinds = {};
+            for (const kind of ["added", "removed", "changed"]) {
+              for (const part of (div.dataset[kind] || "").split(",").filter(p => p.trim())) {
+                const [a, b] = part.split("-").map(Number);
+                for (let n = a; n <= (b || a); n++) kinds[n] = kind;
+              }
+            }
+            for (const span of div.querySelectorAll("code > span[id]")) {
+              const kind = kinds[Number(span.id.split("-").pop())];
+              if (kind) span.classList.add("kompreni-" + kind);
+            }
+          }
+        });
+        </script>
+kompreni:
+  schema: 1
+  kind: walkthrough
+  summary: "A new Quarto extension lets readers of a revealjs deck switch all within-slide steps off (each slide shown complete) or back on, with a key or a menu item, remembering the choice and announcing it to other extensions."
+  source: session
+  base: 4b825dc642cb6eb9a060e54bf8d69288fbee4904
+  tip: fb475f8d645ac3bf0a9ecdbabcf32d5d0efee72c
+  dirty: false
+  branch: main
+  commits: [fb475f8d645ac3bf0a9ecdbabcf32d5d0efee72c]
+  files: [_extensions/fragment-toggle/_extension.yml, _extensions/fragment-toggle/fragment-toggle.lua, _extensions/fragment-toggle/fragment-toggle.js, _extensions/fragment-toggle/fragment-toggle.css]
+  blobs: {_extensions/fragment-toggle/_extension.yml: 1911b4f2625d55f71fabd4d5dd1f0484d14104bc, _extensions/fragment-toggle/fragment-toggle.lua: 3abbe2bb7a7addb0b45f72e346ddfc190613059c, _extensions/fragment-toggle/fragment-toggle.js: ff884625e7cc78db378f8152f057fcf4a99733db, _extensions/fragment-toggle/fragment-toggle.css: 0c786a229f7edb7a399d0e0bcd18f946393c230a}
+  level: new-to-language
+  depth: deep
+  code: all
+  tests: "Headless Chrome over the DevTools protocol against example.qmd: 24 of 24 checks passed; speaker-view receiver check: 4 of 4 passed; quarto render example.qmd: no warnings"
+  lessons:
+    - {kind: gotcha, topic: "reveal.js (bundled with Quarto 1.11)", summary: "Reveal.configure({fragments: false}) shows every fragment but fires no fragmentshown or fragmenthidden events, so plugins driven by those events don't update."}
+    - {kind: gotcha, topic: "Quarto revealjs code-line-numbers", summary: "Stepped code-line-numbers is built as stacked clones of the code block, one fragment per step, so showing all fragments leaves only the last step's highlight visible."}
+    - {kind: gotcha, topic: "Web Storage", summary: "The storage event fires in other windows of the same origin, never in the one that wrote the value, which makes it a loop-free way to sync windows."}
+    - {kind: technique, topic: "browser testing", summary: "Drive the installed Chrome headless over the DevTools protocol from plain Node (built-in fetch and WebSocket) to test a page with real key presses, without installing Playwright."}
+  snapshot: {tree: 0cce330526f00542fbb7d353efb7b46993229377, head: fb475f8d645ac3bf0a9ecdbabcf32d5d0efee72c}
+---
+
+## Overview {#sec-overview}
+
+Teaching slides built with Quarto's revealjs format often reveal content one step at a time: bullet points, images and code highlights appear as the presenter presses →. That helps in a live session and gets in the way when a student revisits the deck to look something up. This change adds a small Quarto extension, **fragment-toggle**, that lets whoever is viewing a deck switch those steps off, so each slide shows complete, and back on again. The switch is a key (<kbd>A</kbd>), an item in the slide menu's Tools panel, or a `?fragments=false` link. The browser remembers the choice, and other extensions are told when it changes.
+
+::: {.callout-note title="At a glance"}
+- **Scope**: session mode, one commit, `fb475f8` ("feat: add fragment-toggle extension"), the first commit of a new repository. There is no earlier code, so every file is new.
+- **Main files**: `_extensions/fragment-toggle/fragment-toggle.js` (the behaviour), `_extensions/fragment-toggle/fragment-toggle.lua` (the Quarto filter that installs it), `_extensions/fragment-toggle/fragment-toggle.css`, `_extensions/fragment-toggle/_extension.yml`.
+- **Level**: new-to-language. It assumes you program, but not in JavaScript, Lua or CSS, and explains their idioms where they appear.
+- **After reading** you should be able to follow what happens from pressing <kbd>A</kbd> to the slide changing, say where each behaviour lives, and make another extension respond to the switch.
+:::
+
+## The problem {#sec-problem}
+
+A revealjs deck with many *fragments* (elements that appear one at a time) suits presenting but not revision. A student skimming for one code example has to press → through every step of every slide. *(stated)* The goal was one switch that turns every within-slide step off for reference use and on again for teaching, without keeping two copies of each deck.
+
+reveal.js, the slide library Quarto uses, already has the core switch: a `fragments` setting. Setting it to `false` shows all fragments, and → then moves straight from slide to slide *(observed in the reveal.js bundled with Quarto 1.11)*. On its own, though, the setting falls short in four ways:
+
+- The only way to reach it is the URL (`?fragments=false`). There is no control inside the deck, and nothing remembers it.
+- Some fragment styles make no sense with every step shown. `fade-in-then-semi-out` dims an item once you have moved past it, so with all steps shown at once those items stay half-faded.
+- Quarto's stepped code highlighting (`code-line-numbers="1|3-4|6"`) shows only the last step's lines lit and dims the rest *(observed: screenshot of the example deck before the fix)*.
+- Extensions that react to fragments, such as a code animation, never find out, because reveal.js fires no fragment events when the setting changes *(observed in the bundled source)*.
+
+## Before {#sec-before}
+
+**Running example.** A student opens a deck and reaches the "Plain fragments" slide of `example.qmd`. The slide has three fragments, and the student has pressed → once, so one is visible. They want the whole slide. Later, they reload the deck.
+
+Before this change, pressing <kbd>A</kbd> did nothing, because no binding existed. Their options were to press → twice more, and again on every later slide, or to edit the URL by hand to add `?fragments=false`. With that URL, all three fragments appear. A `fade-in-then-semi-out` line on a later slide shows at half opacity, and a stepped code block shows only its final step lit. When they reload without the parameter, stepping is back, because nothing was remembered.
+
+## Concepts used here {#sec-concepts}
+
+::: {.callout-tip title="reveal.js fragments and the fragments setting"}
+A *fragment* is any element with the class `fragment`. reveal.js adds the class `visible` to a fragment once it has been shown, and `current-fragment` to the one shown most recently. Fragment styles such as `fade-in-then-semi-out` are CSS rules keyed on those two classes. `Reveal.configure({ fragments: false })` adds `visible` to every fragment and removes `current-fragment` everywhere. `Reveal.on(name, handler)` subscribes to deck events, much like `addEventListener`. This extension drives everything through that setting (`_extensions/fragment-toggle/fragment-toggle.js:228`) rather than hiding and showing elements itself.
+:::
+
+::: {.callout-tip title="Quarto filters written in Lua"}
+Quarto converts documents with Pandoc, and a *filter* is a Lua script that runs over the parsed document before output. A filter returns a list of tables mapping element types to functions. `{ Meta = f }` calls `f` once with the document's YAML metadata. Some Lua syntax to know:
+
+- `local` makes a name file-private.
+- Tables (`{ key = "a" }`) serve as records.
+- `~=` means "not equal" and `..` joins strings.
+- `s:match("^%w$")` uses Lua *patterns*, which are a smaller cousin of regular expressions (`%w` is a letter or digit).
+
+Quarto adds a `quarto` module whose `quarto.doc.*` functions attach files and text to the output. The filter is at `_extensions/fragment-toggle/fragment-toggle.lua:75-99`.
+:::
+
+::: {.callout-tip title="JavaScript: an immediately invoked function as a module"}
+`(function () { ... })();` defines a function and calls it at once. Everything declared inside is private to that call, so the script adds no global names. This was the usual way to get module scope in a plain `<script>` before ES modules. The inner functions *close over* shared state such as `toast` and `menuLink`, the way a Python nested function reads its enclosing scope. `"use strict"` turns some silent mistakes, such as assigning to an undeclared name, into errors. It is used at `_extensions/fragment-toggle/fragment-toggle.js:28-29`.
+:::
+
+::: {.callout-tip title="localStorage and the storage event"}
+`window.localStorage` is a string-to-string store that lasts between visits and is shared by every page from the same *origin* (scheme, host and port). Some browser modes throw an exception when you use it. When one window writes a value, the browser fires a `storage` event in the *other* windows of that origin, never in the one that wrote it. The extension stores the choice under one key (`_extensions/fragment-toggle/fragment-toggle.js:31`) and listens for `storage` so that open windows of the deck stay in step (`_extensions/fragment-toggle/fragment-toggle.js:284-287`).
+:::
+
+::: {.callout-tip title="CSS: compound selectors, specificity and !important"}
+`.reveal.fragments-off` (no space) matches one element with *both* classes, so every rule that starts with it applies only while steps are off. When two rules set the same property on an element, the more *specific* selector wins (roughly, the one with more classes). `!important` beats normal declarations whatever their specificity. The stylesheet (`_extensions/fragment-toggle/fragment-toggle.css:5-7`) uses both to override reveal.js's own fragment styles while the class is present.
+:::
+
+## Code tour {#sec-tour}
+
+All four files are new in `fb475f8`, so the blocks have no Before tabs, and each shows the committed code with the file's own line numbers. The stops follow the order things happen: the manifest, then the render-time filter, then the browser script from start-up to switching, and its supporting pieces last.
+
+### Declaring the extension {#sec-tour-manifest}
+
+Quarto finds an extension by its `_extension.yml`. This one contributes a single filter, which a deck enables with `filters: [fragment-toggle]`.
+
+```{.yaml .numberLines startFrom="1" filename="_extensions/fragment-toggle/_extension.yml:1-7"}
+title: Fragment Toggle  # <1>
+author: Sammi Rosser  # <1>
+version: 0.1.0  # <1>
+quarto-required: ">=1.4.0"  # <2>
+contributes:  # <3>
+  filters:  # <3>
+    - fragment-toggle.lua  # <3>
+```
+1. Shown by `quarto add` and in extension listings.
+2. Quarto 1.4 is the floor because the filter relies on `quarto.doc.add_html_dependency` and `quarto.doc.include_text` *(inferred: copied from the author's other extensions, which use the same APIs)*.
+3. The only thing the extension adds is a filter. Unlike a format extension, it doesn't change the output format.
+
+### Reading the options at render time {#sec-tour-lua-options}
+
+When the deck is rendered, the filter reads an optional `fragment-toggle:` block from the document's YAML. In the running example the deck sets no options, so the defaults apply.
+
+```{.lua .numberLines startFrom="1" filename="_extensions/fragment-toggle/fragment-toggle.lua:1-36"}
+-- fragment-toggle: turn every within-slide step (fragments) in a revealjs  -- <1>
+-- presentation on or off with one key or a Tools menu item, so the same deck
+-- works for teaching (step by step) and for revision (everything shown).
+--
+-- Usage:
+--
+--   filters:
+--     - fragment-toggle
+--
+-- Options (all optional):
+--
+--   fragment-toggle:
+--     key: "a"         # the key that toggles (a letter or digit)
+--     remember: true   # keep the reader's choice between visits
+--     menu: true       # add an item to the Tools menu
+--
+-- The work is done in the browser by fragment-toggle.js; this filter only adds
+-- the script and passes the options to it.
+
+local options = {  -- <2>
+  key = "a",  -- <2>
+  remember = true,  -- <2>
+  menu = true  -- <2>
+}  -- <2>
+
+local function is_true(value)  -- <3>
+  if value == nil then  -- <3>
+    return false  -- <3>
+  end  -- <3>
+
+  if type(value) == "boolean" then  -- <4>
+    return value  -- <4>
+  end  -- <4>
+
+  return pandoc.utils.stringify(value) == "true"  -- <5>
+end  -- <5>
+```
+1. The header doubles as the usage guide for anyone reading the source. In Lua, `--` starts a comment.
+2. The defaults, as a Lua table used like a record or dict. `local` keeps it private to this file. A render processes one document, so these defaults start fresh for each deck.
+3. `nil` is Lua's `None`. An option given with no value counts as false.
+4. YAML `true` reaches Lua as a real boolean, so it is returned unchanged.
+5. Anything else, such as the string `"true"`, arrives as Pandoc inline content. `pandoc.utils.stringify` flattens it to plain text before the comparison.
+
+```{.lua .numberLines startFrom="38" filename="_extensions/fragment-toggle/fragment-toggle.lua:38-63"}
+local function read_options(meta)  -- <1>
+  local given = meta["fragment-toggle"]  -- <1>
+
+  if type(given) ~= "table" then  -- <2>
+    return  -- <2>
+  end  -- <2>
+
+  if given["key"] ~= nil then  -- <3>
+    local key = pandoc.utils.stringify(given["key"])  -- <3>
+    -- A single letter or digit: Reveal binds keys by key code, and other
+    -- characters don't map to one reliably across keyboard layouts
+    if key:match("^%w$") then  -- <4>
+      options.key = key:lower()  -- <4>
+    else  -- <5>
+      quarto.log.warning("fragment-toggle: key must be a single letter or digit, keeping '" .. options.key .. "'")  -- <5>
+    end  -- <5>
+  end
+
+  if given["remember"] ~= nil then  -- <6>
+    options.remember = is_true(given["remember"])  -- <6>
+  end  -- <6>
+
+  if given["menu"] ~= nil then  -- <6>
+    options.menu = is_true(given["menu"])  -- <6>
+  end  -- <6>
+end
+```
+1. `meta` is the document's YAML front matter as a Lua table. A key with a hyphen has to be read with `meta["..."]`, because `meta.fragment-toggle` would parse as a subtraction.
+2. A missing block, or a scalar where a map was expected, leaves every default in place.
+3. `~=` is "not equal". The key is flattened to text in case YAML parsed it as something else.
+4. `key:match(...)` is method-call sugar for `string.match(key, ...)`. The Lua pattern `^%w$` accepts exactly one letter or digit. The reason is in the comment above: the browser binds keys by numeric key code (see @sec-tour-init).
+5. A bad key doesn't stop the render. It prints a warning (`..` joins strings) and keeps the default.
+6. Each option is changed only if it was given, so a deck can set one option without repeating the others.
+
+### Handing the options to the browser {#sec-tour-lua-handoff}
+
+The filter's only job is to attach the script and stylesheet and pass the options to them. Everything else happens in the browser.
+
+```{.lua .numberLines startFrom="65" filename="_extensions/fragment-toggle/fragment-toggle.lua:65-99"}
+-- The key is always a single letter or digit, so it needs no escaping
+local function to_json()  -- <1>
+  return string.format(  -- <1>
+    '{"key":"%s","remember":%s,"menu":%s}',  -- <1>
+    options.key,  -- <1>
+    tostring(options.remember),  -- <1>
+    tostring(options.menu)  -- <1>
+  )  -- <1>
+end  -- <1>
+
+local function fragment_toggle(meta)  -- <2>
+  if not quarto.doc.is_format("revealjs") then  -- <2>
+    return nil  -- <2>
+  end  -- <2>
+
+  read_options(meta)  -- <3>
+
+  quarto.doc.add_html_dependency({  -- <4>
+    name = "fragment-toggle",  -- <4>
+    version = "0.1.0",  -- <4>
+    scripts = { { path = "fragment-toggle.js", afterBody = true } },  -- <4>
+    stylesheets = { "fragment-toggle.css" }  -- <4>
+  })  -- <4>
+
+  quarto.doc.include_text(  -- <5>
+    "in-header",  -- <5>
+    "<script>window.FragmentToggleConfig = " .. to_json() .. ";</script>"  -- <5>
+  )  -- <5>
+
+  return nil  -- <6>
+end  -- <6>
+
+return {  -- <7>
+  { Meta = fragment_toggle }  -- <7>
+}  -- <7>
+```
+1. Builds the options as a JSON object literal by hand. `tostring(true)` gives `"true"`, which is also valid JSON. Escaping is safe to skip because @sec-tour-lua-options guarantees the key is a single letter or digit.
+2. The entry point. In any format other than revealjs (HTML, PDF), the filter does nothing.
+3. Reads the options only for revealjs output, so other formats never see a key warning.
+4. Copies the JS and CSS into the output's library folder and links them. `afterBody = true` puts the script at the end of `<body>`, where it runs while the page is still loading (@sec-tour-init deals with that).
+5. Writes a tiny `<script>` into `<head>` that sets a global the main script reads. For the running example's deck this is `{"key":"a","remember":true,"menu":true}` *(observed in the rendered example)*.
+6. Returning `nil` tells Pandoc to leave the metadata unchanged.
+7. The filter list. Pandoc calls `fragment_toggle` once, with the document's metadata.
+
+### Setting up the script {#sec-tour-js-setup}
+
+From here on, everything runs in the reader's browser. The file opens with the contract it offers other extensions, then sets constants and merges in the options from @sec-tour-lua-handoff.
+
+```{.js .numberLines startFrom="1" filename="_extensions/fragment-toggle/fragment-toggle.js:1-27"}
+// fragment-toggle: turn every within-slide step (fragment) in a revealjs
+// presentation on or off, so the same deck works for teaching (step by step)
+// and for revision (each slide shown complete).
+//
+// Reveal already has the switch: with `fragments: false` it marks every
+// fragment as visible and navigation skips them. This script adds the ways to
+// flip it (a key, a Tools menu item), remembers the reader's choice, and tells
+// other extensions when it changes.
+//
+// ---- Contract for other extensions ---------------------------------------- // <1>
+//
+// Reveal does NOT fire `fragmentshown` / `fragmenthidden` when fragments are
+// switched off or on, so anything driven by those events needs its own signal:
+//
+//   - While steps are off, the `.reveal` element has the class `fragments-off`.
+//   - Every change fires `fragmentstoggled` on the deck:
+//
+//       Reveal.on("fragmentstoggled", (event) => {
+//         if (event.enabled) { /* stepping again */ }
+//         else { /* show the finished state */ }
+//       });
+//
+//   - Extensions may start before or after this one, and `?fragments=false`
+//     works even without it, so also check the state when starting:
+//
+//       const stepsOff = Reveal.getConfig().fragments === false;
+```
+1. The public interface, written where an extension author will look. It has three parts: a CSS class for styling, an event for reacting, and a check to make at start-up. The README repeats it. @sec-pieces explains why all three are needed.
+
+```{.js .numberLines startFrom="28" filename="_extensions/fragment-toggle/fragment-toggle.js:28-43"}
+(function () {  // <1>
+  "use strict";  // <1>
+
+  const STORAGE_KEY = "fragment-toggle:off";  // <2>
+  const EVENT = "fragmentstoggled";  // <2>
+  const OFF_CLASS = "fragments-off";  // <2>
+
+  const defaults = { key: "a", remember: true, menu: true };  // <3>
+  const options = Object.assign({}, defaults, window.FragmentToggleConfig || {});  // <3>
+
+  if (!/^[a-z0-9]$/i.test(options.key)) {  // <4>
+    console.warn("fragment-toggle: key must be a letter or digit, using 'a'");  // <4>
+    options.key = "a";  // <4>
+  }  // <4>
+
+  const KEY_LABEL = options.key.toUpperCase();  // <5>
+```
+1. The immediately invoked function from @sec-concepts. Every name below is private to it.
+2. `const` stops the name being reassigned, though an object it holds can still change. These three strings are the names that storage, other extensions and the CSS rely on.
+3. `Object.assign({}, a, b)` copies `a` and then `b` into a new object, so later values win, like Python's `{**a, **b}`. `|| {}` is a fallback in case the config script is missing, because reading an unset `window` property gives `undefined` rather than an error.
+4. The same check as the Lua filter, repeated in case the script is used without it. `/.../i` is a regular expression literal, and the `i` flag makes it case-insensitive.
+5. The upper-case form is used for the key code and in messages: <kbd>A</kbd>.
+
+### Starting up with the deck {#sec-tour-init}
+
+The script has to wait for reveal.js. The bottom of the file (lines 303-314) waits for the page and then for the deck. `init` then decides the starting state, which is where the running example's reload is handled.
+
+```{.js .numberLines startFrom="251" filename="_extensions/fragment-toggle/fragment-toggle.js:251-280"}
+  // ---- Wiring into Reveal -------------------------------------------------
+
+  function init(deck) {  // <1>
+    const search = window.location.search;  // <1>
+
+    // Print/PDF output keeps Reveal's own handling of fragments
+    const printing =  // <2>
+      (typeof deck.isPrintView === "function" && deck.isPrintView()) ||  // <2>
+      /print-pdf|view=print/i.test(search);  // <2>
+    if (printing) return;  // <2>
+
+    prepareSteppedCode();  // <3>
+
+    // The speaker view's slide previews load the deck with `?receiver`: follow
+    // the main window's setting there, but don't save, notify or add controls
+    const receiver = /receiver/i.test(search);  // <4>
+
+    // A `fragments` URL parameter wins, and Reveal has already applied it.
+    // Otherwise use the remembered choice, if there is one.
+    const fromUrl = new URLSearchParams(search).has("fragments");  // <5>
+    const stored = readStored();  // <5>
+
+    if (!fromUrl && stored === true) {  // <6>
+      setEnabled(deck, false, { save: false, notify: !receiver });  // <6>
+    } else {  // <7>
+      // Still sync the class (and the event, if the URL turned steps off)
+      const enabled = isEnabled(deck);  // <7>
+      deck.getRevealElement().classList.toggle(OFF_CLASS, !enabled);  // <7>
+      if (!enabled) dispatch(deck, false);  // <7>
+    }  // <7>
+```
+1. Runs once, when the deck is ready. `location.search` is the query string, such as `?fragments=false`.
+2. PDF export uses reveal.js's own `pdfSeparateFragments` option, so the extension stays out of the way. `typeof x === "function"` guards against an older reveal.js without `isPrintView`, and the URL test is the fallback.
+3. Prepares Quarto's stepped code blocks once, up front (@sec-tour-stepped-code).
+4. The speaker view shows the current and next slides in iframes whose URL contains `receiver`. Those copies follow the setting silently.
+5. `URLSearchParams` parses the query string. reveal.js has already merged `?fragments=...` into its config, so the script only needs to know whether the parameter was there.
+6. The running example's reload: `"true"` is stored and there is no URL parameter, so steps go off without saving again. The notice appears in the main window *(stated: so a presenter isn't caught out by a setting left from their own review)*.
+7. Otherwise reveal.js's current state stands. The class still has to match it, and if `?fragments=false` turned steps off, other extensions are told so.
+
+```{.js .numberLines startFrom="282" filename="_extensions/fragment-toggle/fragment-toggle.js:282-315"}
+    // Follow changes made in another window of the same deck, such as the
+    // main window while the speaker view is open
+    window.addEventListener("storage", (event) => {  // <1>
+      if (event.key !== STORAGE_KEY || event.newValue === null) return;  // <1>
+      setEnabled(deck, event.newValue !== "true", { save: false, notify: false });  // <2>
+    });  // <2>
+
+    if (receiver) return;  // <3>
+
+    deck.addKeyBinding(  // <4>
+      {  // <4>
+        keyCode: KEY_LABEL.charCodeAt(0),  // <4>
+        key: KEY_LABEL,  // <4>
+        description: "Show all steps on/off"  // <4>
+      },  // <4>
+      () => toggle(deck)  // <5>
+    );  // <5>
+
+    if (options.menu) whenMenuReady(deck);  // <6>
+  }
+
+  function start() {  // <7>
+    const deck = window.Reveal;  // <7>
+    if (!deck) return;  // <7>
+    if (deck.isReady && deck.isReady()) init(deck);  // <7>
+    else deck.on("ready", () => init(deck));  // <7>
+  }  // <7>
+
+  if (document.readyState === "loading") {  // <8>
+    document.addEventListener("DOMContentLoaded", start);  // <8>
+  } else {  // <8>
+    start();  // <8>
+  }  // <8>
+})();  // <9>
+```
+1. `(event) => { ... }` is an arrow function, JavaScript's short anonymous function, like a multi-line `lambda`. The handler ignores other keys, and `newValue === null`, which means the key was removed.
+2. Applies the other window's choice without saving it back (the value is already stored) and without a notice. The `storage` event never fires in the window that wrote, so this can't loop.
+3. Speaker-view copies get no key binding and no menu item.
+4. Registers the key with reveal.js, which also lists it in the <kbd>?</kbd> help. For A to Z, a key's code equals the upper-case character's code (65 for `A`), which is why the key is limited to letters and digits.
+5. The callback. It is an arrow function because `toggle` needs the `deck` argument.
+6. Adds the menu item unless the deck turned that off.
+7. If the deck is already ready, start now. Otherwise wait for its `ready` event. `deck.isReady && deck.isReady()` short-circuits: the method is called only if it exists.
+8. A script placed at the end of the body runs while the page is still being parsed, before reveal.js's own scripts below it. Waiting for `DOMContentLoaded` means `window.Reveal` exists by the time `start` runs.
+9. Closes the function from @sec-tour-js-setup and calls it.
+
+### Switching steps on and off {#sec-tour-switch}
+
+Both the key and the menu item call `toggle`. All state changes go through `setEnabled`, which keeps reveal.js, the class, the menu label, storage, the event and the notice in step.
+
+```{.js .numberLines startFrom="197" filename="_extensions/fragment-toggle/fragment-toggle.js:197-222"}
+  // ---- Switching ----------------------------------------------------------
+
+  function isEnabled(deck) {  // <1>
+    return deck.getConfig().fragments !== false;  // <1>
+  }  // <1>
+
+  function dispatch(deck, enabled) {  // <2>
+    const target = deck.getRevealElement();  // <2>
+    if (typeof deck.dispatchEvent === "function") {  // <2>
+      deck.dispatchEvent({ target, type: EVENT, data: { enabled } });  // <2>
+    } else {  // <3>
+      const event = new CustomEvent(EVENT, { bubbles: true, cancelable: true });  // <3>
+      event.enabled = enabled;  // <3>
+      target.dispatchEvent(event);  // <3>
+    }  // <3>
+  }  // <3>
+
+  // The last fragment index on the current slide, or -1 if it has none
+  function lastFragmentIndex(deck) {  // <4>
+    const slide = deck.getCurrentSlide();  // <4>
+    if (!slide) return -1;  // <4>
+    return Array.from(slide.querySelectorAll(".fragment[data-fragment-index]")).reduce(  // <5>
+      (max, el) => Math.max(max, parseInt(el.getAttribute("data-fragment-index"), 10)),  // <5>
+      -1  // <5>
+    );  // <5>
+  }  // <5>
+```
+1. reveal.js's config is the single source of truth. `!== false` treats a missing value as on, matching reveal.js's default. `!==` is strict inequality, with no type conversion.
+2. reveal.js's own `dispatchEvent` copies `data` onto the event, so listeners subscribed with `Reveal.on("fragmentstoggled", ...)` read `event.enabled`. `{ target, type: EVENT }` is shorthand for `{ target: target, ... }`.
+3. A fallback for a reveal.js without that API. It builds the same event by hand and fires it on the same element.
+4. Used when turning steps back on. reveal.js stores each fragment's position in the slide's order in `data-fragment-index`.
+5. `Array.from` turns the DOM's list-like result into a real array. `reduce` folds it to the largest index, like Python's `functools.reduce`, starting from `-1`. `parseInt(s, 10)` reads base 10. On the running example's slide this gives `2`.
+
+```{.js .numberLines startFrom="224" filename="_extensions/fragment-toggle/fragment-toggle.js:224-249"}
+  function setEnabled(deck, enabled, { save = true, notify = true } = {}) {  // <1>
+    const changed = isEnabled(deck) !== enabled;  // <2>
+
+    if (changed) {  // <3>
+      deck.configure({ fragments: enabled });  // <3>
+
+      // Turning steps back on hides every fragment. Keep the slide on screen
+      // complete instead, so nothing vanishes under the reader; stepping
+      // resumes from the next slide (or ← steps back through this one). This
+      // goes through Reveal's own navigation, so `fragmentshown` fires as usual.
+      if (enabled) {  // <4>
+        const last = lastFragmentIndex(deck);  // <4>
+        if (last >= 0) deck.navigateFragment(last);  // <4>
+      }  // <4>
+    }
+
+    deck.getRevealElement().classList.toggle(OFF_CLASS, !enabled);  // <5>
+    updateMenu(enabled);  // <6>
+    if (save) writeStored(!enabled);  // <6>
+    if (changed) dispatch(deck, enabled);  // <7>
+    if (notify) showToast(enabled);  // <8>
+  }  // <8>
+
+  function toggle(deck) {  // <9>
+    setEnabled(deck, !isEnabled(deck));  // <9>
+  }  // <9>
+```
+1. The third parameter is an options object unpacked in the signature, with defaults. It works like Python keyword arguments `save=True, notify=True`, and `= {}` lets callers leave it out.
+2. Works out whether reveal.js actually needs to change. Start-up and the `storage` listener can call this with the current state.
+3. The core. In the running example, the student presses <kbd>A</kbd> with one of three fragments visible, and reveal.js marks all three `visible` *(observed: 3 of 3 visible after the key press)*.
+4. When stepping comes back on, reveal.js hides every fragment, including those on the slide being read. Moving to the last fragment keeps the slide complete. That navigation fires `fragmentshown` normally, so other extensions catch up.
+5. `classList.toggle(name, force)` adds the class when `force` is true and removes it when false. The CSS below and in @sec-tour-stepped-code, and other extensions, key off this class.
+6. The menu label flips to "Step through slides". For the running example, `fragment-toggle:off` is stored as `"true"` *(observed)*.
+7. The event fires only on a real change, so listeners don't get duplicates.
+8. In the running example: "All steps shown · press A to step through".
+9. The key and the menu both come here. The new state is the opposite of the current one.
+
+```{.css .numberLines startFrom="1" filename="_extensions/fragment-toggle/fragment-toggle.css:1-8"}
+/* fragment-toggle */
+
+/* With steps off there is no current fragment, so styles that dim everything
+   but the current one would leave content half-faded. Show it in full. */
+.reveal.fragments-off .slides section .fragment.fade-in-then-semi-out, /* <1> */
+.reveal.fragments-off .slides section .fragment.semi-fade-out { /* <1> */
+  opacity: 1 !important; /* <2> */
+} /* <2> */
+```
+1. Two selectors share one rule. Each matches only while the deck has `fragments-off`, so stepping is unaffected.
+2. reveal.js sets these styles to half opacity whenever a fragment is `visible` without being `current-fragment`, and with steps off that applies to all of them. `!important` overrides it *(observed: both styles at opacity 1 with steps off)*.
+
+### Remembering the choice {#sec-tour-storage}
+
+`setEnabled` and `init` read and write the choice through two small wrappers.
+
+```{.js .numberLines startFrom="45" filename="_extensions/fragment-toggle/fragment-toggle.js:45-68"}
+  // ---- Remembering the choice ---------------------------------------------
+
+  // Storage can throw (private modes, file:// in some browsers): treat that as
+  // "nothing remembered" rather than breaking the deck
+  function readStored() {  // <1>
+    if (!options.remember) return null;  // <1>
+    try {  // <2>
+      const value = window.localStorage.getItem(STORAGE_KEY);  // <2>
+      if (value === "true") return true;  // <3>
+      if (value === "false") return false;  // <3>
+    } catch (err) {  // <4>
+      /* ignore */  // <4>
+    }  // <4>
+    return null;  // <4>
+  }  // <4>
+
+  function writeStored(off) {  // <5>
+    if (!options.remember) return;  // <5>
+    try {  // <5>
+      window.localStorage.setItem(STORAGE_KEY, off ? "true" : "false");  // <5>
+    } catch (err) {  // <5>
+      /* ignore */  // <5>
+    }  // <5>
+  }  // <5>
+```
+1. It returns three states: `true` (off was chosen), `false` (on was chosen) and `null` (nothing known, or remembering is disabled).
+2. `try`/`catch` is JavaScript's `try`/`except`. The comment above names the cases that throw.
+3. Storage holds only strings, so the value is compared with the string `"true"`. The string `"false"` would count as true in an `if`, because any non-empty string is truthy.
+4. An error counts as "nothing remembered", and the deck still works.
+5. The same guard for writing. `cond ? a : b` is the conditional expression, like Python's `a if cond else b`. The key is the same for every deck on the site (@sec-limitations).
+
+### The notice {#sec-tour-toast}
+
+`setEnabled` shows a short notice whenever the state changes, and `init` shows one when a remembered "off" setting is restored.
+
+```{.js .numberLines startFrom="70" filename="_extensions/fragment-toggle/fragment-toggle.js:70-94"}
+  // ---- Notice -------------------------------------------------------------
+
+  let toast = null;  // <1>
+  let toastTimer = null;  // <1>
+
+  function showToast(enabled) {  // <2>
+    if (!toast) {  // <2>
+      toast = document.createElement("div");  // <2>
+      toast.className = "fragment-toggle-toast";  // <2>
+      toast.setAttribute("role", "status");  // <3>
+      toast.setAttribute("aria-live", "polite");  // <3>
+      document.body.appendChild(toast);  // <2>
+    }  // <2>
+
+    toast.innerHTML = enabled  // <4>
+      ? "Stepping through · press <kbd>" + KEY_LABEL + "</kbd> to show all steps"  // <4>
+      : "All steps shown · press <kbd>" + KEY_LABEL + "</kbd> to step through";  // <4>
+
+    // Restart the fade if it is already showing
+    clearTimeout(toastTimer);  // <5>
+    toast.classList.remove("is-shown");  // <5>
+    void toast.offsetWidth;  // <6>
+    toast.classList.add("is-shown");  // <5>
+    toastTimer = setTimeout(() => toast.classList.remove("is-shown"), 2500);  // <7>
+  }  // <7>
+```
+1. `let`, unlike `const`, can be reassigned. These are shared across calls through the closure.
+2. The element is created the first time it is needed and reused after that.
+3. Screen readers announce a `role="status"` element's new text politely, without interrupting.
+4. `innerHTML` is safe here because the only variable part is the key, which is a single letter or digit.
+5. Cancels the previous hide timer and removes the class, so pressing <kbd>A</kbd> twice quickly restarts the fade instead of cutting it short.
+6. Reading `offsetWidth` forces the browser to apply the class removal now. Without it, the removal and the re-add would be merged, and the fade would not replay. `void` discards the value.
+7. `setTimeout` runs the callback once, after 2.5 seconds.
+
+```{.css .numberLines startFrom="24" filename="_extensions/fragment-toggle/fragment-toggle.css:24-66"}
+/* A short notice when the setting changes, or when a remembered "off" setting
+   is restored on load */
+.fragment-toggle-toast { /* <1> */
+  position: fixed; /* <1> */
+  left: 50%; /* <1> */
+  bottom: 2.5em; /* <1> */
+  transform: translate(-50%, 0.5em); /* <1> */
+  z-index: 100; /* <1> */
+  padding: 0.5em 1.1em; /* <2> */
+  border-radius: 999px; /* <2> */
+  background: rgba(20, 20, 20, 0.85); /* <2> */
+  color: #fff; /* <2> */
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; /* <2> */
+  font-size: 15px; /* <2> */
+  line-height: 1.4; /* <2> */
+  white-space: nowrap; /* <2> */
+  pointer-events: none; /* <3> */
+  opacity: 0; /* <4> */
+  transition: opacity 0.25s ease, transform 0.25s ease; /* <4> */
+} /* <4> */
+
+.fragment-toggle-toast.is-shown { /* <5> */
+  opacity: 1; /* <5> */
+  transform: translate(-50%, 0); /* <5> */
+} /* <5> */
+
+.fragment-toggle-toast kbd { /* <6> */
+  display: inline-block; /* <6> */
+  min-width: 1.2em; /* <6> */
+  padding: 0 0.3em; /* <6> */
+  border: 1px solid rgba(255, 255, 255, 0.5); /* <6> */
+  border-radius: 4px; /* <6> */
+  font-family: inherit; /* <6> */
+  font-size: 0.9em; /* <6> */
+  text-align: center; /* <6> */
+} /* <6> */
+
+/* Hide the notice from printed and PDF output */
+@media print { /* <7> */
+  .fragment-toggle-toast { /* <7> */
+    display: none !important; /* <7> */
+  } /* <7> */
+} /* <7> */
+```
+1. Centred at the bottom of the window, in front of the slides. `left: 50%` plus `translate(-50%)` is the usual way to centre an element of unknown width.
+2. A dark, rounded pill with a font that doesn't depend on the deck's theme, so it reads the same on light and dark decks.
+3. Clicks pass through the notice to the slide underneath.
+4. Hidden by default. `transition` animates opacity and position whenever they change.
+5. With `is-shown`, the notice fades in and slides up slightly. Removing the class runs the same animation in reverse.
+6. Draws the key in the message as a small keycap.
+7. Keeps the notice out of printed output, for example if someone prints from the browser.
+
+### The Tools menu item {#sec-tour-menu}
+
+The second way to switch is an item added to the Tools panel of Quarto's slide menu (☰). The panel is built by Quarto's menu plugin, so this code adds to it from outside.
+
+```{.js .numberLines startFrom="96" filename="_extensions/fragment-toggle/fragment-toggle.js:96-134"}
+  // ---- Tools menu ---------------------------------------------------------
+
+  let menuLink = null;  // <1>
+
+  function menuLabel(enabled) {  // <2>
+    return enabled ? "Show all steps" : "Step through slides";  // <2>
+  }  // <2>
+
+  function updateMenu(enabled) {  // <3>
+    if (!menuLink) return;  // <3>
+    menuLink.innerHTML = "<kbd>" + options.key + "</kbd> " + menuLabel(enabled);  // <3>
+  }  // <3>
+
+  // Quarto builds the Tools panel from its menu config: a list of
+  // `li.slide-tool-item[data-item]`, each holding an <a> with a click handler.
+  // The menu plugin selects items by `data-item` with the arrow keys and
+  // clicks the <a> on Enter, so an item made the same way works the same way.
+  function addMenuItem(deck, toolsList) {  // <4>
+    const items = Array.from(toolsList.querySelectorAll("li[data-item]"));  // <4>
+    const next =  // <4>
+      items.reduce((max, li) => Math.max(max, parseInt(li.getAttribute("data-item"), 10) || 0), -1) + 1;  // <4>
+
+    const li = document.createElement("li");  // <5>
+    li.className = "slide-tool-item fragment-toggle-item";  // <5>
+    li.setAttribute("data-item", String(next));  // <5>
+
+    menuLink = document.createElement("a");  // <6>
+    menuLink.href = "#";  // <6>
+    menuLink.addEventListener("click", (event) => {  // <6>
+      event.preventDefault();  // <6>
+      toggle(deck);  // <6>
+      const menu = deck.getPlugin && deck.getPlugin("menu");  // <7>
+      if (menu && typeof menu.closeMenu === "function") menu.closeMenu();  // <7>
+    });  // <7>
+
+    li.appendChild(menuLink);  // <8>
+    toolsList.appendChild(li);  // <8>
+    updateMenu(isEnabled(deck));  // <8>
+  }  // <8>
+```
+1. There is one item per deck, and `updateMenu` relabels it in place.
+2. The label names the action the item will take, not the current state.
+3. Safe to call before the item exists, for example when a remembered setting is applied at start-up before the menu has been built.
+4. Numbers the new item after the existing ones (0 to 5 in a default Quarto deck), so the arrow keys reach it *(observed: it gets `data-item` 6)*. `|| 0` maps a `NaN` from a bad attribute to 0.
+5. Copies the class of Quarto's own tool items, so the menu's styling applies.
+6. `href="#"` makes the link focusable. `preventDefault` stops the click from jumping to the top of the page.
+7. Closes the menu after the toggle, as Quarto's own tool items do. The guards mean a deck without the menu plugin, or with a different version of it, fails quietly.
+8. Adds the item and labels it for the current state.
+
+```{.js .numberLines startFrom="136" filename="_extensions/fragment-toggle/fragment-toggle.js:136-160"}
+  function findToolsList() {  // <1>
+    const tool = document.querySelector(".slide-menu .slide-tool-item");  // <1>
+    return tool ? tool.closest("ul") : null;  // <1>
+  }  // <1>
+
+  // The menu plugin may build its panels after Reveal is ready (it waits for
+  // its stylesheet), so wait a little for the Tools list to appear
+  function whenMenuReady(deck) {  // <2>
+    const list = findToolsList();  // <2>
+    if (list) {  // <2>
+      addMenuItem(deck, list);  // <2>
+      return;  // <2>
+    }  // <2>
+
+    const observer = new MutationObserver(() => {  // <3>
+      const found = findToolsList();  // <3>
+      if (found) {  // <3>
+        observer.disconnect();  // <3>
+        clearTimeout(giveUp);  // <4>
+        addMenuItem(deck, found);  // <3>
+      }  // <3>
+    });  // <3>
+    observer.observe(document.body, { childList: true, subtree: true });  // <3>
+    const giveUp = setTimeout(() => observer.disconnect(), 10000);  // <5>
+  }  // <5>
+```
+1. Finds the panel through one of its items rather than by position, because the menu's other panels also contain lists. `closest("ul")` walks up to the nearest enclosing list.
+2. Usually the list already exists, and the item is added straight away *(observed in the example deck)*.
+3. Otherwise a `MutationObserver` calls back whenever elements are added anywhere under `<body>`, until the list shows up.
+4. `giveUp` is declared after this function. That works because the callback runs later, after the observer is set up, by which time `giveUp` has been assigned. Reading a `const` before its line actually runs would throw.
+5. Stops watching after 10 seconds. Without a menu there's no item, but the key still works.
+
+### Merging stepped code highlights {#sec-tour-stepped-code}
+
+`init` calls this once (@sec-tour-init). It addresses the third problem in @sec-problem: a stepped `code-line-numbers` block shows only its last step's highlight when every fragment is visible.
+
+```{.js .numberLines startFrom="162" filename="_extensions/fragment-toggle/fragment-toggle.js:162-195"}
+  // ---- Quarto's stepped code highlighting ---------------------------------
+
+  // `code-line-numbers="1|2-3|5"` is built by Quarto as the original <code>
+  // plus one absolutely positioned clone per further step, each a fragment
+  // with that step's lines highlighted. With steps off every clone shows and
+  // the last one sits on top, so only the final step's lines stand out.
+  //
+  // Instead, mark the lines highlighted in ANY step on the original block.
+  // The CSS hides the clones and shows that merged highlight, but only while
+  // `.fragments-off` is set, so this can be done once, up front.
+  function prepareSteppedCode() {  // <1>
+    document.querySelectorAll(".reveal div.sourceCode pre").forEach((pre) => {  // <1>
+      const codes = Array.from(pre.children).filter((el) => el.tagName === "CODE");  // <2>
+      const original = codes[0];  // <2>
+      const steps = codes.slice(1).filter((el) => el.classList.contains("fragment"));  // <2>
+      if (!original || steps.length === 0) return;  // <3>
+
+      const merged = new Set();  // <4>
+      [original].concat(steps).forEach((code) => {  // <4>
+        Array.from(code.children).forEach((span, i) => {  // <4>
+          if (span.classList.contains("highlight-line")) merged.add(i);  // <4>
+        });  // <4>
+      });  // <4>
+
+      // No step highlights anything: leave the block alone
+      if (merged.size === 0) return;  // <5>
+
+      original.classList.add("fragment-toggle-merged");  // <6>
+      Array.from(original.children).forEach((span, i) => {  // <6>
+        if (merged.has(i)) span.classList.add("fragment-toggle-line");  // <6>
+      });  // <6>
+      steps.forEach((code) => code.classList.add("fragment-toggle-step"));  // <7>
+    });  // <7>
+  }  // <7>
+```
+1. Visits every code block in the deck. Inside `forEach`, `return` skips to the next block, much like `continue` in a loop.
+2. Quarto's line-highlight plugin leaves the original `<code>` first and appends one clone per later step, each with the class `fragment` *(observed in Quarto 1.11's line-highlight.js)*. `tagName` is upper case for HTML elements.
+3. A block with a fixed highlight such as `code-line-numbers="3"` has no clones and is left alone, so it looks the same with steps on or off *(observed)*.
+4. Collects the position of every highlighted line across all steps. Each line of code is one `<span>`, and the clones have the same lines in the same order. `Set` is like Python's `set`. For the example's `"1|3-4|6"` it ends up as `{0, 2, 3, 5}`.
+5. If no step highlights anything, there is nothing to merge.
+6. Marks the merged lines on the original block. These classes change nothing while steps are on, because every CSS rule that uses them also requires `.reveal.fragments-off`.
+7. Marks the clones, so the CSS can hide them while steps are off.
+
+```{.css .numberLines startFrom="10" filename="_extensions/fragment-toggle/fragment-toggle.css:10-22"}
+/* Quarto's stepped code-line-numbers: hide the per-step copies and show every
+   line highlighted in any step on the original block (marked by the script) */
+.reveal.fragments-off div.sourceCode pre > code.fragment-toggle-step { /* <1> */
+  display: none !important; /* <1> */
+} /* <1> */
+
+.reveal.fragments-off div.sourceCode pre > code.fragment-toggle-merged > span { /* <2> */
+  opacity: 0.4; /* <2> */
+} /* <2> */
+
+.reveal.fragments-off div.sourceCode pre > code.fragment-toggle-merged > span.fragment-toggle-line { /* <3> */
+  opacity: 1; /* <3> */
+} /* <3> */
+```
+1. Hides the stacked clones. `!important` is needed because reveal.js's fragment styles also set how they display. `>` means "direct child".
+2. Dims every line of the original block to the same 0.4 opacity Quarto uses for unhighlighted lines.
+3. Then lights the merged lines. This selector has more classes than Quarto's dimming rule, so it wins without `!important`. For the example, lines 1, 3, 4 and 6 show at full opacity and 2 and 5 are dimmed *(observed)*.
+
+## How the pieces fit together {#sec-pieces}
+
+The extension has two halves, which run at different times. At render time the Lua filter only *attaches* things: the script, the stylesheet, and a one-line config script. Everything else happens in the browser, where the script works through reveal.js's public API and leaves the switching itself to reveal.js.
+
+```{mermaid}
+%%| label: fig-flow
+%%| fig-cap: "What runs where: the filter at render time, the script in the browser"
+flowchart LR
+  subgraph Render[quarto render]
+    L[fragment-toggle.lua] -->|options as JSON| H[config script in head]
+    L -->|add_html_dependency| D[JS and CSS files]
+  end
+  subgraph Browser
+    H --> J[fragment-toggle.js]
+    D --> J
+    J -->|"configure fragments"| R[reveal.js]
+    J -->|adds item| M[Tools menu]
+    J <-->|"fragment-toggle:off"| S[(localStorage)]
+    J -->|"event and class"| X[Other extensions]
+    J -->|marks lines| C[Stepped code blocks]
+  end
+```
+
+Three points of contact need care:
+
+- **reveal.js owns the state.** `isEnabled` reads `deck.getConfig().fragments`, and every change goes through `deck.configure` (`_extensions/fragment-toggle/fragment-toggle.js:199-201`, `_extensions/fragment-toggle/fragment-toggle.js:228`). As a result `?fragments=false`, which reveal.js reads from the URL itself, and the key never disagree. `init` only has to bring the CSS class and the event in line with what reveal.js already did (`_extensions/fragment-toggle/fragment-toggle.js:276-279`).
+- **Other extensions get a signal reveal.js doesn't send.** reveal.js changes the fragments' classes without firing `fragmentshown` or `fragmenthidden`. An extension that animates on those events, such as a code-typing animation, would be left showing a stale step. The contract has three parts because each covers a different case:
+  - **The class**, for CSS-only extensions such as a list that dims past items.
+  - **The event**, for scripts.
+  - **The start-up check**, because an extension that starts after `init` has run would otherwise miss the start-up event.
+- **The extension builds on other plugins' markup.** The menu item copies the shape of Quarto's own tool items (`_extensions/fragment-toggle/fragment-toggle.js:113-134`). The code merge depends on how Quarto's line-highlight plugin builds stepped blocks (`_extensions/fragment-toggle/fragment-toggle.js:172-195`). Both are internal details of Quarto, not public APIs, so each is guarded: if the structure isn't found, that feature does nothing and the rest still works.
+
+Turning steps back on goes the other way. reveal.js hides every fragment, and `setEnabled` then *navigates* to the current slide's last fragment (`_extensions/fragment-toggle/fragment-toggle.js:234-237`). That uses reveal.js's normal path, so the usual `fragmentshown` events fire, and extensions that only listen to those still catch up for the current slide.
+
+## Decisions and alternatives {#sec-decisions}
+
+- **One deck with a switch at view time, not two rendered versions.** *(stated)* Students should be able to switch whenever they review. Using reveal.js's existing `fragments` setting, not hiding elements in the extension's own code, keeps every fragment style and reveal.js's navigation correct for free *(code: `_extensions/fragment-toggle/fragment-toggle.js:228`)*.
+- **Key, menu item and remembered choice.** *(stated)* These three controls were chosen. A link on the course landing page was the fourth option and was not taken up. `?fragments=false` comes from reveal.js anyway.
+- **The URL overrides the remembered choice.** *(stated)* A shared link should open the way its author intended. Opening a URL doesn't save the choice in the browser *(code: `_extensions/fragment-toggle/fragment-toggle.js:270-280`)*.
+- **A notice when a remembered "off" is restored.** *(stated)* A presenter who reviewed their own deck with steps off would otherwise start teaching without noticing.
+- **The current slide stays complete when steps come back on.** *(code: the comment at `_extensions/fragment-toggle/fragment-toggle.js:230-233`)* The alternative, letting reveal.js hide everything on the slide being read, would make the content vanish. The reason isn't recorded beyond that comment.
+- **All steps merged for stepped code.** *(stated)* For a related code-highlighting extension, the options were no emphasis, all steps merged, or the last step, and merged was chosen. The same choice was applied to Quarto's built-in stepping after a test render showed only the last step lit *(observed)*.
+- **A class and an event, rather than fake `fragmentshown` events.** Firing a synthetic `fragmentshown` for every fragment would work with existing extensions unchanged. It was rejected because it would also fire for slides that aren't on screen, and probably start animations there *(inferred: considered while designing, not tested)*.
+- **A standalone repository, with changes to other extensions as follow-ups.** *(stated)* The extension is meant to be reused across several projects. The changes that make the author's own focus-list, code-typewriter and code-line-style extensions respond belong in those projects.
+- **One storage key for all decks.** A reader who wants revision mode probably wants it in every deck on a course site *(inferred: the reason isn't recorded)*.
+- **Keys limited to letters and digits.** *(code: `_extensions/fragment-toggle/fragment-toggle.lua:47-48`)* reveal.js binds keys by numeric code, and other characters don't map to a code reliably across keyboard layouts.
+
+## Verification {#sec-verification}
+
+The repository has no committed tests. Everything below was run during this change *(observed)*:
+
+- `quarto render example.qmd` rendered with no warnings. The output contained the config script (`{"key":"a","remember":true,"menu":true}`) and links to both files.
+- A throwaway Node script (not committed) drove the installed Chrome headless over the DevTools protocol, pressing real keys with `Input.dispatchKeyEvent`. **24 of 24 checks passed** against the example deck:
+  - fresh load (steps on, nothing stored, the menu item present)
+  - <kbd>A</kbd> turning steps off (all fragments visible, class set, `"true"` stored, notice and menu label updated)
+  - → moving to the next slide
+  - semi-out styles at full opacity
+  - stepped code merged (clones hidden, lines 1, 3, 4 and 6 lit) and fixed highlights unchanged
+  - turning back on (the current slide complete, the next slide stepping from the start, Quarto's own code stepping restored)
+  - the menu item toggling and closing the menu
+  - reload restoring "off" with the notice
+  - `?fragments=true` overriding storage, and `?fragments=false` with nothing stored
+  - the <kbd>?</kbd> help listing the key
+  - print view ignoring the stored setting
+  - no console errors or warnings
+- A second run served the deck over a local web server and loaded a `?receiver` copy in an iframe. **4 of 4 passed**: the copy followed the main window off and on, and showed no notice and no menu item.
+
+**Gaps**:
+- Only Chrome was tested, not Firefox, Safari or a touch device.
+- The real speaker-view window was not tested, only an iframe imitating it.
+- Scroll view (<kbd>R</kbd>) was not tested.
+- The `key`, `remember: false` and `menu: false` options, and the Lua warning, were not exercised.
+- The extension has not yet been installed in a real teaching deck.
+
+## Limitations and knock-on effects {#sec-limitations}
+
+- **Other extensions don't respond until they adopt the contract.** In a deck that uses them, the author's own extensions need updating:
+  - focus-list items would all show dimmed.
+  - code-typewriter blocks that play automatically would still animate.
+  - code-line-style steps would not follow the switch.
+- **The choice is shared across the whole site.** All decks on one origin share the storage key, so turning steps off in one turns them off in all. The `storage` listener also switches *other open decks* on that origin live, not just the speaker view.
+- **`fade-out`, `fade-in-then-out` and `current-visible` content stays hidden** with steps off, because that is how those slides end.
+- **A chosen key can shadow a built-in one** *(inferred)*. reveal.js checks registered bindings before its own, so `key: "f"` would probably replace the fullscreen key. Nothing warns about this.
+- **Digit keys use the top-row code**, so a numpad digit probably won't trigger the switch *(inferred)*.
+- **Dependence on Quarto's internals.** The menu item and the code merge rely on the structure of Quarto 1.11's menu and line-highlight plugins. A later Quarto that changes either would make that feature silently do nothing.
+- The `receiver` test matches any query string containing that word.
+
+## Check your understanding {#sec-quiz}
+
+**1. A reader's browser has `fragment-toggle:off` stored as `"true"`. They open the deck with `?fragments=true`. Are steps on or off, do they see the notice, and what is stored afterwards?**
+
+::: {.callout-note collapse="true" title="Answer"}
+Steps are on. `fromUrl` is true, so `init` takes the `else` branch: no `setEnabled`, no notice and no write, and `"true"` stays stored. See @sec-tour-init.
+:::
+
+**2. A deck has two code blocks: one with `code-line-numbers="3"` and one with `code-line-numbers="2|4"`. What does `prepareSteppedCode` do to each?**
+
+::: {.callout-note collapse="true" title="Answer"}
+The first has no clones (`steps.length === 0`), so it is skipped and looks the same either way. The second gets `fragment-toggle-merged`, with lines 2 and 4 marked `fragment-toggle-line` and its clone marked `fragment-toggle-step`. With steps off, those two lines are lit and the rest dimmed. See @sec-tour-stepped-code.
+:::
+
+**3. You maintain an extension that dims past items using `.current-fragment`, and is otherwise pure CSS. What do you add so it looks right with steps off, and why isn't listening for `fragmentshown` enough?**
+
+::: {.callout-note collapse="true" title="Answer"}
+Add a rule under `.reveal.fragments-off` that undoes the dimming. reveal.js fires no fragment events when the setting changes, and with steps off no element has `current-fragment`, so every item would look "past". See @sec-pieces.
+:::
+
+**4. Where would you change the code if the menu plugin sometimes took longer than ten seconds to build its Tools panel?**
+
+::: {.callout-note collapse="true" title="Answer"}
+`whenMenuReady` in `_extensions/fragment-toggle/fragment-toggle.js:143-160`, at the `setTimeout(..., 10000)` that disconnects the observer. The key binding doesn't depend on it. See @sec-tour-menu.
+:::
+
+## Worth remembering {#sec-remember}
+
+- reveal.js's `fragments` setting is the single source of truth. Change state only through `setEnabled`, which keeps the class, the menu, storage, the event and the notice consistent.
+- Every CSS rule here is scoped under `.reveal.fragments-off`, so nothing changes while steps are on. Keep new rules scoped the same way.
+- The menu item and the code merge depend on Quarto's internal markup. After a Quarto upgrade, re-run the example deck and check both.
+- The class, the event and the start-up check are a public contract. Renaming any of them breaks other extensions.
+
+## Useful elsewhere {#sec-useful-elsewhere}
+
+- **Gotcha: reveal.js's `fragments: false` fires no fragment events.** In the reveal.js bundled with Quarto 1.11, `Reveal.configure({ fragments: false })` adds `visible` to every fragment silently *(observed in the bundled source)*. Any plugin driven by `fragmentshown` needs another signal. See @sec-tour-switch.
+- **Gotcha: Quarto's stepped `code-line-numbers` is a stack of clones.** Each step after the first is a copy of the code block, positioned on top as a fragment *(observed in line-highlight.js)*. Anything that shows all fragments shows the last step's highlight on top. See @sec-tour-stepped-code.
+- **Gotcha: the `storage` event skips the window that wrote.** This makes it a loop-free way to keep several windows of one site in step (here, the speaker view). It also reaches *every* page on the origin, not only copies of the same one. See @sec-tour-init.
+- **Technique: test a page in the browser without installing Playwright.** Start the installed Chrome with `--headless=new --remote-debugging-port=<n>`, then use Node's built-in `fetch` and `WebSocket` (Node 22 or later) to send DevTools commands. `Input.dispatchKeyEvent` produces real key presses that reach the page's key handlers *(observed: used for the 28 checks in @sec-verification)*.
+
+## Scope and provenance {#sec-scope}
+
+- **Range**: session mode. Commit `fb475f8` is the repository's first commit, so the base is git's empty tree (`4b825dc`) and every file is new.
+- **Snapshot**: tree `0cce330`, head `fb475f8`.
+- **Not toured**:
+  - `README.md` and `example.qmd` (documentation and the demo deck the tests ran against; housekeeping)
+  - `.gitignore` (copied from the author's code-typewriter repository)
+- **Not from this session**: an untracked `README.html` in the repository root, probably a preview render of the README.
+- **No pull request**, and the repository has no remote yet.
