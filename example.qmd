@@ -1,0 +1,138 @@
+---
+title: "Fragment Toggle"
+subtitle: "Step through for teaching, show everything for revision"
+format: revealjs
+filters:
+  - fragment-toggle
+---
+
+## Turning steps on and off
+
+Press <kbd>A</kbd> at any time, or open the menu (☰, bottom left) and choose **Tools → Show all steps**.
+
+- With steps **on**, fragments appear one at a time, as you'd teach them.
+- With steps **off**, every slide shows complete and → moves straight to the next slide.
+- The choice is remembered next time the deck is opened in this browser.
+- Add `?fragments=false` to the URL to share a link that opens with all steps shown.
+
+## Plain fragments
+
+Some text that is always there.
+
+. . .
+
+Then a paragraph that appears with a pause (`. . .`).
+
+::: {.fragment}
+And a block marked `{.fragment}`.
+:::
+
+![](https://quarto.org/quarto.png){.fragment width="200"}
+
+## Incremental lists
+
+::: {.incremental}
+- First point
+- Second point
+    - With a sub-point
+- Third point
+:::
+
+## Fading styles
+
+::: {.fragment .fade-in-then-semi-out}
+`fade-in-then-semi-out`: dimmed once you move past it while stepping, full strength with steps off.
+:::
+
+::: {.fragment .fade-in-then-semi-out}
+A second `fade-in-then-semi-out` line.
+:::
+
+::: {.fragment .semi-fade-out}
+`semi-fade-out`: present from the start, dimmed when its step comes, full strength with steps off.
+:::
+
+::: {.fragment .highlight-red}
+`highlight-red`: red once its step has passed, and red with steps off.
+:::
+
+## Content that goes away
+
+::: {.fragment .fade-out}
+`fade-out`: on screen until its step, then hidden.
+
+With steps off this stays hidden, because hidden is where the slide finishes.
+:::
+
+::: {.fragment}
+Use `fade-out` for content that is replaced, not content that is still needed.
+:::
+
+## Custom order
+
+::: {.fragment fragment-index=3}
+Appears third
+:::
+
+::: {.fragment fragment-index=1}
+Appears first
+:::
+
+::: {.fragment fragment-index=2}
+Appears second
+:::
+
+## Stepped code highlighting
+
+Quarto's built-in `code-line-numbers` steps through lines 1, 3-4 and 6. With steps off, all of those lines are highlighted at once.
+
+```{.python code-line-numbers="1|3-4|6"}
+import streamlit as st
+
+name = st.text_input("Your name")
+age = st.number_input("Your age", min_value=0)
+
+st.write(f"Hello {name}, you are {age}")
+```
+
+## Fixed code highlighting
+
+A `code-line-numbers` highlight with no steps is part of the slide, so it stays the same either way.
+
+```{.python code-line-numbers="3"}
+import streamlit as st
+
+name = st.text_input("Your name")
+
+st.write(f"Hello {name}")
+```
+
+## Listening from another extension
+
+Extensions that react to `fragmentshown` should also listen for `fragmentstoggled`, because Reveal fires no fragment events when steps are switched off or on.
+
+```{.js}
+Reveal.on("fragmentstoggled", (event) => {
+  console.log("Steps are now", event.enabled ? "on" : "off");
+});
+```
+
+Current state: [checking...]{#toggle-state}
+
+<script>
+(function () {
+  function show() {
+    const el = document.getElementById("toggle-state");
+    if (el) el.textContent = Reveal.getConfig().fragments === false ? "all steps shown" : "stepping through";
+  }
+  function start() {
+    show();
+    Reveal.on("fragmentstoggled", show);
+  }
+  // Reveal is loaded at the end of the page, after this script
+  document.addEventListener("DOMContentLoaded", function () {
+    if (Reveal.isReady()) start();
+    else Reveal.on("ready", start);
+  });
+})();
+</script>
