@@ -2,7 +2,7 @@
 
 A Quarto extension for revealjs presentations. Press <kbd>A</kbd> to switch every within-slide step (fragments, incremental lists, stepped code highlighting) on or off. With steps off, each slide shows complete and → moves straight to the next slide.
 
-I wrote this extension for teaching slides. Revealing content one step at a time helps when presenting live, as it lets you talk through each point as it appears. When students come back to the slides afterwards as reference material, the steps get in the way. With this extension, one deck works both ways, and each reader picks the mode that suits them.
+I wanted this extension for teaching slides. Revealing content one step at a time helps when presenting live, as it lets you talk through each point as it appears. When students come back to the slides afterwards as reference material, the steps get in the way. With this extension, one deck works both ways, and each reader picks the mode that suits them.
 
 ## Installing
 
@@ -106,7 +106,7 @@ For stepped `code-line-numbers`, Quarto stacks a copy of the code block for each
 
 ## Example
 
-[example.qmd](example.qmd) has a slide for each kind of content. Render it with:
+[example.qmd](example.qmd) has a slide for each kind of content. See it [live on GitHub Pages](https://bergam0t.github.io/quarto-fragment-toggle/), or render it with:
 
 ```bash
 quarto render example.qmd
