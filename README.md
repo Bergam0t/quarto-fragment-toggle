@@ -114,11 +114,11 @@ quarto render example.qmd
 
 ## Generative AI use disclosure and policy
 
-This extension has been written with the help of Claude Opus 5.5.
+This extension has been written by Claude Opus 5.5.
 
-All AI-generated code will always be thoroughly reviewed and tested before inclusion.
+Unlike my core repositories, where all AI-generated code is reviewed, this is just a small helper for slide generation. I have not reviewed all AI-generated code in this instance, but have tested the resulting extension in my own projects.
 
-We are happy to accept AI-supported contributions to the extension, but reserve the right to reject wholly AI generated pull requests which are not felt to add value to the project.
+We are happy to accept AI-supported contributions to this extension, but reserve the right to reject pull requests which are not felt to add value to the project.
 
 ### A note about AI usage from Sammi
 
