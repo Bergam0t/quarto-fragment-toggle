@@ -4,3 +4,6 @@ example.html
 _site/
 
 /.luarc.json
+
+# Installed for the example only; not shipped with this extension
+_extensions/bergam0t/sammi-brand/

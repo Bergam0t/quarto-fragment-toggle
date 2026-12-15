@@ -22,6 +22,11 @@ jobs:
 
       - uses: quarto-dev/quarto-actions/setup@v2
 
+      # The house style for the example only: installed here rather than
+      # committed, so `quarto add` of this repo doesn't install it too
+      - name: Install the brand for the example
+        run: quarto add bergam0t/quarto-sammi-brand --no-prompt
+
       - name: Render example deck
         run: quarto render example.qmd
 
