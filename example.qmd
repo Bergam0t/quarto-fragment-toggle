@@ -136,3 +136,24 @@ Current state: [checking...]{#toggle-state}
   });
 })();
 </script>
+
+## Installing
+
+Add the extension to your project:
+
+```bash
+quarto add bergam0t/quarto-fragment-toggle
+```
+
+Then add the filter to your document's YAML, or to `_quarto.yml`:
+
+```yaml
+filters:
+  - fragment-toggle
+```
+
+`?fragments=false` in the URL opens the deck with all steps shown:
+
+```markdown
+[Slides](slides.html) · [Slides with all steps shown](slides.html?fragments=false)
+```
