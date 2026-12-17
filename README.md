@@ -60,7 +60,7 @@ fragment-toggle:
 
 ```yaml
 fragment-toggle:
-  key: "u"
+  key: "i"
 ```
 
 You might need to, because Reveal keeps one action for each key. If another
@@ -75,8 +75,8 @@ Keys already in use:
 | Reveal | N, P, H, J, K, L, O, B, V, `.`, F, S (speaker view), G (jump to slide), A (only with auto-slide), ?, Space, Esc |
 | Quarto | M (menu), E (PDF export), R (scroll view); with chalkboard also C, B, D, X, Y, Del |
 | Plugins | Q (pointer); a11y: A (menu, which can be moved), T (transcript), P (pointer, when on), + - 0 |
-| These extensions | fragment-toggle W, pyodide-popup Y, stlite-popup Z |
-| Free | I, U, and the digits 1 to 9 |
+| These extensions | fragment-toggle W, pyodide-popup U, stlite-popup Z |
+| Free | I, and the digits 1 to 9 |
 
 ## What changes with steps off
 
