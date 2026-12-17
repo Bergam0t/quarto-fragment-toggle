@@ -1,6 +1,6 @@
 # Fragment Toggle
 
-A Quarto extension for revealjs presentations. Press <kbd>A</kbd> to switch every within-slide step (fragments, incremental lists, stepped code highlighting) on or off. With steps off, each slide shows complete and → moves straight to the next slide.
+A Quarto extension for revealjs presentations. Press <kbd>W</kbd> to switch every within-slide step (fragments, incremental lists, stepped code highlighting) on or off. With steps off, each slide shows complete and → moves straight to the next slide.
 
 I wanted this extension for teaching slides. Revealing content one step at a time helps when presenting live, as it lets you talk through each point as it appears. When students come back to the slides afterwards as reference material, the steps get in the way. With this extension, one deck works both ways, and each reader picks the mode that suits them.
 
@@ -23,7 +23,7 @@ filters:
 
 There are three ways to switch steps on or off:
 
-- **Keyboard**: press <kbd>A</kbd>. The key is listed in the keyboard help (<kbd>?</kbd>).
+- **Keyboard**: press <kbd>W</kbd>. The key is listed in the keyboard help (<kbd>?</kbd>).
 - **Menu**: open the slide menu (☰) and choose **Tools → Show all steps**. With steps off, the item reads **Step through slides**.
 - **Link**: add `?fragments=false` to the deck's URL. This is useful for a "revision version" link on a course page:
 
@@ -43,16 +43,40 @@ Set options in the document YAML:
 
 ```yaml
 fragment-toggle:
-  key: "a"
+  key: "w"
   remember: true
   menu: true
 ```
 
 | Option     | Default | Effect                                                                 |
 |------------|---------|------------------------------------------------------------------------|
-| `key`      | `"a"`   | The key that switches steps on or off. Must be a single letter or digit. |
+| `key`      | `"w"`   | The key that switches steps on or off. Must be a single letter or digit. |
 | `remember` | `true`  | Remember the reader's choice in their browser (localStorage).          |
 | `menu`     | `true`  | Add an item to the Tools panel of the slide menu.                      |
+
+## Changing the key
+
+**W** is the default. To use another letter or digit, set `key`:
+
+```yaml
+fragment-toggle:
+  key: "u"
+```
+
+You might need to, because Reveal keeps one action for each key. If another
+extension uses the same key, only one of them works, and no warning is shown.
+Press **?** to check: if this extension is missing from the list, another one
+has taken its key.
+
+Keys already in use:
+
+| From | Keys |
+|---|---|
+| Reveal | N, P, H, J, K, L, O, B, V, `.`, F, S (speaker view), G (jump to slide), A (only with auto-slide), ?, Space, Esc |
+| Quarto | M (menu), E (PDF export), R (scroll view); with chalkboard also C, B, D, X, Y, Del |
+| Plugins | Q (pointer); a11y: A (menu, which can be moved), T (transcript), P (pointer, when on), + - 0 |
+| These extensions | fragment-toggle W, pyodide-popup Y, stlite-popup Z |
+| Free | I, U, and the digits 1 to 9 |
 
 ## What changes with steps off
 

@@ -32,12 +32,12 @@
   const EVENT = "fragmentstoggled";
   const OFF_CLASS = "fragments-off";
 
-  const defaults = { key: "a", remember: true, menu: true };
+  const defaults = { key: "w", remember: true, menu: true };
   const options = Object.assign({}, defaults, window.FragmentToggleConfig || {});
 
   if (!/^[a-z0-9]$/i.test(options.key)) {
-    console.warn("fragment-toggle: key must be a letter or digit, using 'a'");
-    options.key = "a";
+    console.warn("fragment-toggle: key must be a letter or digit, using 'w'");
+    options.key = "w";
   }
 
   const KEY_LABEL = options.key.toUpperCase();

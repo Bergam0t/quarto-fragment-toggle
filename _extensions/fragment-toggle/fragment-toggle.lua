@@ -10,7 +10,7 @@
 -- Options (all optional):
 --
 --   fragment-toggle:
---     key: "a"         # the key that toggles (a letter or digit)
+--     key: "w"         # the key that toggles (a letter or digit)
 --     remember: true   # keep the reader's choice between visits
 --     menu: true       # add an item to the Tools menu
 --
@@ -18,7 +18,7 @@
 -- the script and passes the options to it.
 
 local options = {
-  key = "a",
+  key = "w",
   remember = true,
   menu = true
 }
@@ -81,7 +81,7 @@ local function fragment_toggle(meta)
 
   quarto.doc.add_html_dependency({
     name = "fragment-toggle",
-    version = "0.1.0",
+    version = "0.2.0",
     scripts = { { path = "fragment-toggle.js", afterBody = true } },
     stylesheets = { "fragment-toggle.css" }
   })

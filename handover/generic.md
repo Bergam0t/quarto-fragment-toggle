@@ -90,9 +90,9 @@ Rules that keep it correct:
 Install fragment-toggle into the example deck (see [README.md](README.md), "How to test") and check:
 
 1. **Steps on:** behaviour is exactly as before.
-2. **<kbd>A</kbd> part-way through a slide that uses the extension:** it jumps to the finished state at once, with no animation still running.
+2. **<kbd>W</kbd> part-way through a slide that uses the extension:** it jumps to the finished state at once, with no animation still running.
 3. **→ while steps are off:** it moves to the next slide, and that slide also shows the finished state.
-4. **<kbd>A</kbd> again:** the current slide stays finished. → on the next slide steps from the start, and ← steps back through the current slide correctly.
+4. **<kbd>W</kbd> again:** the current slide stays finished. → on the next slide steps from the start, and ← steps back through the current slide correctly.
 5. **Reload with steps off** (the choice is remembered): the first slide shows the finished state straight away. This is the start-up check.
 6. **`?fragments=false` without fragment-toggle installed:** the JavaScript still shows the finished state. CSS-only fixes won't apply, which is expected.
 7. **No console errors** in any of the above.

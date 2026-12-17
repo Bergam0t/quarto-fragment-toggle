@@ -4,7 +4,7 @@ These notes are for agents working in other Quarto extension repositories. Each 
 
 ## What fragment-toggle is
 
-[fragment-toggle](../README.md) is a Quarto filter for revealjs decks. Local source: `C:\quarto-fragment-toggle`; it will be published as `bergam0t/quarto-fragment-toggle`. It lets a reader switch every within-slide step (fragment) **off**, so each slide shows complete and → goes straight to the next slide, and back **on** again for teaching. The switches are a key (<kbd>A</kbd>), a Tools menu item and the URL parameter `?fragments=false`. The browser remembers the choice.
+[fragment-toggle](../README.md) is a Quarto filter for revealjs decks. Local source: `C:\quarto-fragment-toggle`; it will be published as `bergam0t/quarto-fragment-toggle`. It lets a reader switch every within-slide step (fragment) **off**, so each slide shows complete and → goes straight to the next slide, and back **on** again for teaching. The switches are a key (<kbd>W</kbd>), a Tools menu item and the URL parameter `?fragments=false`. The browser remembers the choice.
 
 It works through reveal.js's own `fragments` setting, which causes a problem for other extensions. When fragments are switched off, reveal.js marks every `.fragment` as `.visible` and removes `.current-fragment`, and **it fires no `fragmentshown` or `fragmenthidden` events**. Any extension that dims, animates or steps in response to fragments is then left in the wrong state.
 
@@ -49,7 +49,7 @@ Behaviour you can rely on:
 
    Decide with the user whether that copy is committed or kept local.
 2. Add `fragment-toggle` to the example deck's `filters:`, render it, and open it in a browser.
-3. Press <kbd>A</kbd> to switch steps off and on, on slides that use the extension. Test both with a slide part-way through its steps and with the slide not yet started.
+3. Press <kbd>W</kbd> to switch steps off and on, on slides that use the extension. Test both with a slide part-way through its steps and with the slide not yet started.
 
 `?fragments=false` alone is **not** a full test. reveal.js applies it, but without fragment-toggle nothing sets the `fragments-off` class or fires the event.
 
